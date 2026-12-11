@@ -184,6 +184,7 @@ from urllib.request import urlopen, Request
 from urllib.error import HTTPError, URLError
 
 import requests as _requests
+import glueup_env  # loads credentials from .env / environment
 
 try:
     import openpyxl
@@ -211,8 +212,8 @@ SCRIPT_VERSION            = "2.3.2"
 GLUEUP_BASE_URL           = "https://api-services.glueup.com"
 GLUEUP_ORG_ID             = "7912"
 GLUEUP_PK                 = "icfwshts"
-GLUEUP_SK                 = os.environ.get("GLUEUP_SK", "MF4CAQACEADAzyLnyJdLTnvVextU0XMCAwEAAQIQAKT41snxxRoPfXb0gguT2QIIDoAWHftn8h0CCA1L/8fNanzPAggAksHNF6ZpZQIIARa17LAfBfUCCAP67vZiAQ55")
-GLUEUP_MD5_PW             = os.environ.get("GLUEUP_MD5_PW", "70bdb05ade647079069cfebed391758a")
+GLUEUP_SK                 = glueup_env.get('GLUEUP_SK')
+GLUEUP_MD5_PW             = glueup_env.get('GLUEUP_MD5_PW')
 GLUEUP_EMAIL              = os.environ.get("GLUEUP_EMAIL", "technology@icfwashingtonstate.org")
 GLUEUP_MEMBERSHIP_TYPE_ID = 37600
 
@@ -346,9 +347,23 @@ def _load_secrets_from_secret_manager():
         GLUEUP_SK = _get("glueup-private-key")
         print("  ✓ Secrets loaded.")
     except Exception as e:
-        print(f"WARNING: Could not load secrets from Secret Manager: {e}. Using hardcoded fallbacks.")
+        print(f"WARNING: Could not load secrets from Secret Manager: {e}.")
 
 _load_secrets_from_secret_manager()
+
+
+def _require_glueup_credentials() -> None:
+    """Stop with a clear message if the GlueUp credentials were not found."""
+    missing = [n for n, v in (('GLUEUP_SK', GLUEUP_SK), ('GLUEUP_MD5_PW', GLUEUP_MD5_PW))
+               if not v or v.startswith('your_')]
+    if missing:
+        print(f"✗ Missing GlueUp credentials: {', '.join(missing)}")
+        print("  Local run: copy config/.env.example to .env in the repository root and fill it in.")
+        print("  Cloud Run: check GLUEUP_USE_SECRET_MANAGER=1 and the Secret Manager secrets.")
+        sys.exit(1)
+
+
+_require_glueup_credentials()
 
 
 # ─── Input file discovery ─────────────────────────────────────────────────────

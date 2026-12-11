@@ -30,6 +30,9 @@ import hmac
 import hashlib
 import time
 import requests
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
+import glueup_env  # noqa: E402 — loads credentials from .env / environment
 
 # ── Config ─────────────────────────────────────────────────────────────────────
 
@@ -40,7 +43,7 @@ MEMBER_TYPE_ID = '37600'                        # ICF Chapter Member
 TOKEN_FILE = 'glueup_token.json'
 
 PK = 'icfwshts'
-SK = 'MF4CAQACEADAzyLnyJdLTnvVextU0XMCAwEAAQIQAKT41snxxRoPfXb0gguT2QIIDoAWHftn8h0CCA1L/8fNanzPAggAksHNF6ZpZQIIARa17LAfBfUCCAP67vZiAQ55'
+SK = glueup_env.require('GLUEUP_SK')
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
 

@@ -44,6 +44,7 @@ import sys
 from datetime import datetime
 from urllib.request import urlopen, Request
 from urllib.error import HTTPError
+import glueup_env  # loads credentials from .env / environment
 
 try:
     from openpyxl import load_workbook
@@ -55,9 +56,7 @@ except ImportError:
 GLUEUP_BASE_URL    = 'https://api-services.glueup.com/v2'
 ORG_ID             = '7912'
 PUBLIC_KEY         = 'icfwshts'
-PRIVATE_KEY        = ('MF4CAQACEADAzyLnyJdLTnvVextU0XMCAwEAAQIQAKT41snxxRoPf'
-                      'Xb0gguT2QIIDoAWHftn8h0CCA1L/8fNanzPAggAksHNF6ZpZQIIARa17LAfBfU'
-                      'CCAP67vZiAQ55')
+PRIVATE_KEY        = glueup_env.require('GLUEUP_SK')
 MEMBERSHIP_TYPE_ID = 37600   # ICF Chapter Member
 TOKEN_FILE         = os.path.join(os.path.dirname(__file__), 'glueup_token.json')
 RUN_LOG_FILE       = os.path.join(os.path.dirname(__file__), 'import_run_log.json')

@@ -40,7 +40,7 @@ Key constraints this toolset handles:
 icf-glueup-sync/
 ├── README.md
 ├── requirements.txt
-├── .env.example                    # Template for required credentials
+├── .env.example                    # Template for required credentials (in config/)
 ├── .gitignore
 │
 ├── scripts/
@@ -92,11 +92,15 @@ pip3 install -r requirements.txt --break-system-packages
 
 ### 1. Copy environment variables
 
+From the repository root:
+
 ```bash
-cp .env.example .env
+cp config/.env.example .env
 ```
 
-Edit `.env` and fill in your chapter's GlueUp public and private keys and other org-specific values. See [Adapting for Your Chapter](#adapting-for-your-chapter) for the full list of values to replace.
+Edit `.env` and fill in `GLUEUP_SK` (GlueUp private key) and `GLUEUP_MD5_PW` (MD5 hash of the GlueUp password) from the password manager, plus any other org-specific values. Scripts load these automatically through `scripts/glueup_env.py`; if a value is missing, the script stops and says which one.
+
+> 🔒 Credentials are never stored in the scripts or docs. `.env` is listed in `.gitignore` and `.dockerignore`, so it is never committed or copied into the Docker image. On Cloud Run, `GLUEUP_SK` and `GLUEUP_MD5_PW` come from Secret Manager (`glueup-private-key`, `glueup-md5-password`). See [Adapting for Your Chapter](#adapting-for-your-chapter) for the full list of values to replace.
 
 ### 2. Authenticate to GlueUp
 
@@ -169,16 +173,16 @@ Each run produces five timestamped output files:
 
 ## Adapting for Your Chapter
 
-The following values are chapter-specific and must be updated before use. Search the scripts for these placeholders or hardcoded values and replace with your chapter's equivalents.
+The following values are chapter-specific and must be updated before use. Credentials go in `.env` (see Setup). Other values are set at the top of the scripts — replace them with your chapter's equivalents.
 
 | What | Where to find it | Used in |
 |---|---|---|
-| GlueUp public key | GlueUp Admin > API Settings | `GetToken.py`, `.env` |
-| GlueUp private key | GlueUp Admin > API Settings | `GetToken.py`, `.env` |
+| GlueUp public key (not secret) | GlueUp Admin > API Settings | Top of each script (`PUBLIC_KEY` / `GLUEUP_PK`) |
+| GlueUp private key | GlueUp Admin > API Settings | `.env` (`GLUEUP_SK`) |
 | GlueUp Org ID | GlueUp Admin > Organization Settings | `GlobalGlueUpSync.py`, `.env` |
 | GlueUp Membership Type ID | GlueUp Admin > Membership Types | `GlobalGlueUpSync.py`, `.env` |
-| GlueUp account email | Your chapter's GlueUp admin email | `GetToken.py` |
-| GlueUp password MD5 hash | Generate from your GlueUp password | `GetToken.py` |
+| GlueUp account email | Your chapter's GlueUp admin email | `.env` (`GLUEUP_EMAIL`) |
+| GlueUp password MD5 hash | Generate from your GlueUp password | `.env` (`GLUEUP_MD5_PW`) |
 | Google Drive Inbound folder ID | Google Drive URL when folder is open | `GlobalGlueUpSync.py`, `.env` |
 | Google Drive Sync Output folder ID | Google Drive URL when folder is open | `GlobalGlueUpSync.py`, `.env` |
 | GlueUp contact import template | Export from your GlueUp Admin UI | `GlobalGlueUpSync.py` |

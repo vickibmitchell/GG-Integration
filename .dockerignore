@@ -1,0 +1,16 @@
+# Keep local credentials and data out of Docker images
+.env
+**/.env
+token.json
+**/token.json
+glueup_token.json
+**/glueup_token.json
+drive_token.json
+**/drive_token.json
+credentials.json
+**/credentials.json
+*.csv
+venv/
+.venv/
+.git/
+__pycache__/
