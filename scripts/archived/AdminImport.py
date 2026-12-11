@@ -43,6 +43,9 @@ import time
 import getpass
 import requests
 from datetime import datetime
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
+import glueup_env  # noqa: E402 — loads credentials from .env / environment
 
 # ── Config ─────────────────────────────────────────────────────────────────────
 
@@ -52,7 +55,7 @@ ORG_ID           = '7912'
 MEMBER_TYPE_ID   = '37600'
 
 PK = 'icfwshts'
-SK = 'MF4CAQACEADAzyLnyJdLTnvVextU0XMCAwEAAQIQAKT41snxxRoPfXb0gguT2QIIDoAWHftn8h0CCA1L/8fNanzPAggAksHNF6ZpZQIIARa17LAfBfUCCAP67vZiAQ55'
+SK = glueup_env.require('GLUEUP_SK')
 
 IMPORT_ENDPOINT  = f'{ADMIN_BASE}/admin/memberships/import/{MEMBER_TYPE_ID}/ajax'
 LOGIN_ENDPOINT   = f'{API_BASE}/user/session'

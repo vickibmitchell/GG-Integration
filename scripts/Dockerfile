@@ -17,6 +17,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy all scripts
+COPY glueup_env.py .
 COPY ICFGlueUpSync.py .
 COPY GlobalGlueUpSync.py .
 COPY ExGetRecord.py .

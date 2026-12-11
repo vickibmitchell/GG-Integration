@@ -32,6 +32,7 @@ import sys
 import time
 from urllib.request import urlopen, Request
 from urllib.error import HTTPError, URLError
+import glueup_env  # loads credentials from .env / environment
 
 try:
     import openpyxl
@@ -45,7 +46,7 @@ except ImportError:
 GLUEUP_BASE_URL = "https://api-services.glueup.com"
 GLUEUP_ORG_ID   = "7912"
 GLUEUP_PK       = "icfwshts"
-GLUEUP_SK       = "MF4CAQACEADAzyLnyJdLTnvVextU0XMCAwEAAQIQAKT41snxxRoPfXb0gguT2QIIDoAWHftn8h0CCA1L/8fNanzPAggAksHNF6ZpZQIIARa17LAfBfUCCAP67vZiAQ55"
+GLUEUP_SK       = glueup_env.require('GLUEUP_SK')
 TOKEN_FILE      = "glueup_token.json"
 
 ZIP_LOOKUP_FILE = "ZipCodes_Areas_CCC.xlsx"

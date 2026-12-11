@@ -18,13 +18,14 @@ import sys
 from datetime import datetime
 from urllib.request import urlopen, Request
 from urllib.error import HTTPError
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
+import glueup_env  # noqa: E402 — loads credentials from .env / environment
 
 GLUEUP_BASE_URL = 'https://api-services.glueup.com/v2'
 ORG_ID          = '7912'
 PUBLIC_KEY      = 'icfwshts'
-PRIVATE_KEY     = ('MF4CAQACEADAzyLnyJdLTnvVextU0XMCAwEAAQIQAKT41snxxRoPf'
-                   'Xb0gguT2QIIDoAWHftn8h0CCA1L/8fNanzPAggAksHNF6ZpZQIIARa17LAfBfU'
-                   'CCAP67vZiAQ55')
+PRIVATE_KEY     = glueup_env.require('GLUEUP_SK')
 TOKEN_FILE      = os.path.join(os.path.dirname(__file__), 'glueup_token.json')
 
 # Tina Abbott — not yet in GlueUp, has ACC credential
