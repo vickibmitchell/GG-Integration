@@ -2,10 +2,21 @@
 """
 GlobalGlueUpSync.py
 ICF Washington State Chapter — GlueUp Member Sync
-Version: 2.3.2
+Version: 2.4.0
 
 CHANGELOG
 ---------
+v2.4.0  2026-12-11
+  - ZipCodes_Areas_CCC.xlsx (Local Region lookup) is now read from Google
+    Drive at the start of each run, so it can be updated without
+    rebuilding the Docker image. The script looks for a file named
+    ZipCodes_Areas_CCC.xlsx (or a Google Sheet named ZipCodes_Areas_CCC)
+    in any Drive folder the service account can see, and uses the most
+    recently modified one. If the Drive copy can't be found or read, it
+    falls back to the copy built into the image (previous behaviour).
+    With --no-drive, Drive is skipped and only the local copy is used.
+  - Credentials are read via glueup_env.py (no hard-coded fallbacks).
+
 v2.3.2  2026-08-23
   - Hardened download_latest_icf_file_from_drive() against picking the
     wrong file out of the Inbound folder. Root cause of a live Cloud Run
@@ -207,7 +218,7 @@ except ImportError:
 
 # ─── Configuration ────────────────────────────────────────────────────────────
 
-SCRIPT_VERSION            = "2.3.2"
+SCRIPT_VERSION            = "2.4.0"
 
 GLUEUP_BASE_URL           = "https://api-services.glueup.com"
 GLUEUP_ORG_ID             = "7912"
@@ -224,6 +235,7 @@ DRIVE_INBOUND_FOLDER_ID   = "1j-jfB8MvP7kaIagDO9A3Dy8RxEkFqXXP"   # Data-Transfe
 DRIVE_PROCESSED_FOLDER_ID = "1HSfnpqX8KeuJrmVsLEP7K5k2HsyUK98E"   # Data-Transfer > Processed
 DRIVE_FOLDER_ID           = "1BQ53mlYzkl3N5wz6AiTZm1kDpibempJy"   # Data-Transfer > Sync
 DRIVE_SCOPES              = ["https://www.googleapis.com/auth/drive"]
+ZIP_LOOKUP_NAME           = "ZipCodes_Areas_CCC"   # Drive file name (.xlsx or Google Sheet)
 
 # Notification
 NOTIFY_FROM = "technology@icfwashingtonstate.org"
@@ -892,6 +904,64 @@ def get_local_region(city, zip_code):
 
 # ─── Zip/Region lookup loader ─────────────────────────────────────────────────
 
+def download_zip_lookup_from_drive():
+    """
+    Download the Local Region lookup (ZipCodes_Areas_CCC) from Google Drive.
+
+    Looks for ZipCodes_Areas_CCC.xlsx, or a native Google Sheet named
+    ZipCodes_Areas_CCC, in any Drive folder the service account can see,
+    and takes the most recently modified one. Returns a local path in
+    /tmp/, or None if it can't be found or downloaded (the caller then
+    falls back to the copy built into the image).
+    """
+    service = _get_drive_service()
+    if service is None:
+        log("  Drive unavailable — using the built-in zip code file.")
+        return None
+    try:
+        query = (
+            f"(name = '{ZIP_LOOKUP_NAME}.xlsx' or "
+            f"(name = '{ZIP_LOOKUP_NAME}' and mimeType = 'application/vnd.google-apps.spreadsheet')) "
+            f"and trashed = false"
+        )
+        files = service.files().list(
+            q=query,
+            fields="files(id, name, mimeType, modifiedTime)",
+            orderBy="modifiedTime desc",
+            pageSize=10,
+            corpora="allDrives",
+            supportsAllDrives=True,
+            includeItemsFromAllDrives=True,
+        ).execute().get("files", [])
+        if not files:
+            log(f"  No {ZIP_LOOKUP_NAME} file found in Drive — using the built-in zip code file.")
+            return None
+        chosen = files[0]
+        if len(files) > 1:
+            log(f"  Found {len(files)} {ZIP_LOOKUP_NAME} files in Drive; using the most recently modified.")
+        log(f"  Drive zip code file: {chosen['name']} (modified {chosen.get('modifiedTime', '?')}, id {chosen['id']})")
+
+        import io
+        from googleapiclient.http import MediaIoBaseDownload
+        if chosen.get("mimeType") == "application/vnd.google-apps.spreadsheet":
+            request = service.files().export_media(
+                fileId=chosen["id"],
+                mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+        else:
+            request = service.files().get_media(fileId=chosen["id"], supportsAllDrives=True)
+        local_path = f"/tmp/{ZIP_LOOKUP_NAME}_from_drive.xlsx"
+        with open(local_path, "wb") as fh:
+            downloader = MediaIoBaseDownload(fh, request)
+            done = False
+            while not done:
+                _, done = downloader.next_chunk()
+        return local_path
+    except Exception as e:
+        log(f"  WARNING: Could not download {ZIP_LOOKUP_NAME} from Drive: {e} — using the built-in zip code file.")
+        return None
+
+
 def load_zip_region_lookup(xlsx_path=None):
     """
     Load ZipCodes_Areas_CCC.xlsx into ZIP_REGION_LOOKUP and ZIP_ONLY_LOOKUP.
@@ -903,6 +973,7 @@ def load_zip_region_lookup(xlsx_path=None):
         xlsx_path,
         "ZipCodes_Areas_CCC.xlsx",
         os.path.join(os.path.dirname(__file__), "ZipCodes_Areas_CCC.xlsx"),
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "ZipCodes_Areas_CCC.xlsx"),
     ]
     path = next((p for p in candidates if p and os.path.exists(p)), None)
     if not path:
@@ -926,7 +997,7 @@ def load_zip_region_lookup(xlsx_path=None):
         wb.close()
         log(f"  Loaded {count} zip/region entries from {path}.")
     except Exception as e:
-        log(f"  WARNING: Could not load ZipCodes_Areas_CCC.xlsx: {e} — Local Region will be 'No Region'.")
+        log(f"  WARNING: Could not read {path}: {e}")
 
 # ─── CSV Loading ──────────────────────────────────────────────────────────────
 
@@ -1887,7 +1958,11 @@ def main():
     log("")
 
     log("Loading region lookup...")
-    load_zip_region_lookup()
+    zip_path = None if args.no_drive else download_zip_lookup_from_drive()
+    load_zip_region_lookup(zip_path)
+    if zip_path and not ZIP_ONLY_LOOKUP:
+        log("  Drive zip code file could not be read — falling back to the built-in copy.")
+        load_zip_region_lookup()
 
     log("Loading input CSV...")
     rows = load_csv(input_path)
